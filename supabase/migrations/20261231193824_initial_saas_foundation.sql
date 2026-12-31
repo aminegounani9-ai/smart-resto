@@ -11,18 +11,18 @@ create type public.store_member_status as enum ('invited', 'active', 'suspended'
 
 create table public.stores (
   id uuid primary key default gen_random_uuid(),
-  name text not null check (length(trim(name)) > 0),
+  name text not null check (length(trim(name)) between 2 and 120),
   business_type text not null check (business_type in ('restaurant', 'cafe', 'both')),
-  currency text not null default 'DZD',
+  currency character(3) not null default 'DZD',
   timezone text not null default 'Africa/Algiers',
-  created_by uuid not null references auth.users(id) on delete restrict,
+  created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 create table public.store_members (
   store_id uuid not null references public.stores(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete restrict,
   role public.store_member_role not null,
   status public.store_member_status not null default 'invited',
   invited_at timestamptz not null default now(),
@@ -36,7 +36,7 @@ create table public.store_members (
 create table public.branches (
   id uuid primary key default gen_random_uuid(),
   store_id uuid not null references public.stores(id) on delete cascade,
-  name text not null check (length(trim(name)) > 0),
+  name text not null check (length(trim(name)) between 2 and 120),
   address text,
   phone text,
   is_active boolean not null default true,
@@ -50,7 +50,7 @@ create index store_members_user_status_idx
 create index branches_store_active_idx
   on public.branches (store_id, is_active);
 
-create or replace function public.has_store_access(target_store_id uuid)
+create or replace function public.has_store_access(p_store_id uuid)
 returns boolean
 language sql
 stable
@@ -60,15 +60,15 @@ as $$
   select exists (
     select 1
     from public.store_members sm
-    where sm.store_id = target_store_id
+    where sm.store_id = p_store_id
       and sm.user_id = (select auth.uid())
       and sm.status = 'active'
   );
 $$;
 
 create or replace function public.has_store_role(
-  target_store_id uuid,
-  allowed_roles public.store_member_role[]
+  p_store_id uuid,
+  p_roles public.store_member_role[]
 )
 returns boolean
 language sql
@@ -82,7 +82,7 @@ as $$
     where sm.store_id = target_store_id
       and sm.user_id = (select auth.uid())
       and sm.status = 'active'
-      and sm.role = any(allowed_roles)
+      and sm.role = any(p_roles)
   );
 $$;
 
@@ -102,11 +102,11 @@ grant select on table public.stores to authenticated;
 grant select on table public.store_members to authenticated;
 grant select on table public.branches to authenticated;
 
-create policy "stores_select_active_members"
+create policy "stores_select_active_member"
   on public.stores for select to authenticated
   using (public.has_store_access(id));
 
-create policy "members_select_self_or_managers"
+create policy "store_members_select_self_or_managers"
   on public.store_members for select to authenticated
   using (
     user_id = (select auth.uid())
@@ -116,6 +116,6 @@ create policy "members_select_self_or_managers"
     )
   );
 
-create policy "branches_select_active_members"
+create policy "branches_select_active_member"
   on public.branches for select to authenticated
   using (public.has_store_access(store_id));
