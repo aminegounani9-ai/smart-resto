@@ -21,3 +21,7 @@ drop policy if exists store_members_first_owner on public.store_members;
 create policy store_members_first_owner on public.store_members for insert to authenticated with check(user_id=(select auth.uid()) and role='owner' and status='active' and activated_at is not null and exists(select 1 from public.stores s where s.id=store_id and s.created_by=(select auth.uid())));
 drop policy if exists branches_create_owner on public.branches;
 create policy branches_create_owner on public.branches for insert to authenticated with check(private.has_store_role(store_id,array['owner']::public.store_member_role[]));
+
+-- The creator must be able to read their just-created tenant while the first owner membership is inserted.
+drop policy if exists stores_select_active_member on public.stores;
+create policy stores_select_active_member on public.stores for select to authenticated using(private.has_store_access(id) or created_by=(select auth.uid()));
