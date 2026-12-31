@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { AuthGate } from "./AuthGate";
 
 type Lang = "fr" | "ar" | "en";
 type Page = "overview" | "network" | "pos" | "orders" | "reservations" | "menu" | "products" | "inventory" | "purchases" | "suppliers" | "finance" | "reports" | "team" | "settings";
@@ -51,7 +52,7 @@ const moduleFeatures: Record<Exclude<Page,"overview">,string[]> = {
   settings:["Informations établissement","Branches & horaires","Préférences & sécurité"]
 };
 
-function App() {
+function Workspace() {
   const [lang,setLang] = useState<Lang>("fr");
   const [page,setPage] = useState<Page>("overview");
   const [search,setSearch] = useState("");
@@ -91,4 +92,4 @@ function App() {
     {showSetup&&<div className="modal-backdrop" role="presentation" onClick={()=>setShowSetup(false)}><section className="setup-modal" role="dialog" aria-modal="true" aria-labelledby="setup-title" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setShowSetup(false)} aria-label="Close">×</button><div className="modal-mark">S</div><div className="overline">SMARTRESTO / ONBOARDING</div><h2 id="setup-title">{t.setup}</h2><p>{t.setupText}</p><div className="setup-steps"><span className="step-active">01 <b>{t.account}</b></span><span>02 <b>{t.team}</b></span><span>03 <b>{t.open}</b></span></div><div className="modal-note">La création de l'établissement sera activée après la connexion sécurisée à votre compte Supabase. Aucun enregistrement fictif ne sera créé.</div><button className="solid-button full" onClick={()=>{setShowSetup(false);go("settings")}}>{t.open} <span>↗</span></button></section></div>}
   </main>;
 }
-export default App;
+export default function App(){ return <AuthGate><Workspace /></AuthGate>; }
