@@ -1,0 +1,12 @@
+create schema if not exists private;
+revoke all on schema private from public,anon;
+grant usage on schema private to authenticated;
+alter function public.has_store_access(uuid) set schema private;
+alter function public.has_store_role(uuid,public.store_member_role[]) set schema private;
+alter function public.has_branch_access(uuid,uuid) set schema private;
+revoke all on function private.has_store_access(uuid) from public,anon,authenticated;
+revoke all on function private.has_store_role(uuid,public.store_member_role[]) from public,anon,authenticated;
+revoke all on function private.has_branch_access(uuid,uuid) from public,anon,authenticated;
+grant execute on function private.has_store_access(uuid) to authenticated;
+grant execute on function private.has_store_role(uuid,public.store_member_role[]) to authenticated;
+grant execute on function private.has_branch_access(uuid,uuid) to authenticated;
