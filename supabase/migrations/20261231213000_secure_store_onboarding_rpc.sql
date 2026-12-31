@@ -1,5 +1,6 @@
+-- Secure first-venue onboarding using invoker privileges and narrow RLS insert policies.
 create or replace function public.create_store_for_current_user(p_store_name text,p_business_type text,p_branch_name text,p_address text default null,p_phone text default null)
-returns table(store_id uuid,branch_id uuid) language plpgsql security definer set search_path='' as $$
+returns table(store_id uuid,branch_id uuid) language plpgsql security invoker set search_path='' as $$
 declare v_user_id uuid:=auth.uid();v_store_id uuid;v_branch_id uuid;
 begin
  if v_user_id is null then raise exception 'Authentication required' using errcode='42501';end if;
@@ -13,3 +14,10 @@ begin
 end;$$;
 revoke all on function public.create_store_for_current_user(text,text,text,text,text) from public,anon;
 grant execute on function public.create_store_for_current_user(text,text,text,text,text) to authenticated;
+grant insert on public.stores,public.store_members,public.branches to authenticated;
+drop policy if exists stores_create_self on public.stores;
+create policy stores_create_self on public.stores for insert to authenticated with check(created_by=(select auth.uid()));
+drop policy if exists store_members_first_owner on public.store_members;
+create policy store_members_first_owner on public.store_members for insert to authenticated with check(user_id=(select auth.uid()) and role='owner' and status='active' and activated_at is not null and exists(select 1 from public.stores s where s.id=store_id and s.created_by=(select auth.uid())));
+drop policy if exists branches_create_owner on public.branches;
+create policy branches_create_owner on public.branches for insert to authenticated with check(private.has_store_role(store_id,array['owner']::public.store_member_role[]));
