@@ -1,0 +1,13 @@
+create table public.branch_members(store_id uuid not null references public.stores(id) on delete cascade,branch_id uuid not null,user_id uuid not null references auth.users(id) on delete cascade,role public.store_member_role not null,status public.store_member_status not null default 'active',created_at timestamptz not null default now(),primary key(branch_id,user_id),foreign key(store_id,branch_id) references public.branches(store_id,id) on delete cascade);
+alter table public.branch_members enable row level security;
+revoke all on public.branch_members from anon,authenticated;
+grant select on public.branch_members to authenticated;
+create policy branch_members_tenant_select on public.branch_members for select to authenticated using(public.has_store_access(store_id));
+create or replace function public.has_branch_access(p_store_id uuid,p_branch_id uuid) returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.store_members sm where sm.store_id=p_store_id and sm.user_id=(select auth.uid()) and sm.status='active') and (not exists(select 1 from public.branch_members bm where bm.store_id=p_store_id and bm.user_id=(select auth.uid()) and bm.status='active') or exists(select 1 from public.branch_members bm where bm.store_id=p_store_id and bm.branch_id=p_branch_id and bm.user_id=(select auth.uid()) and bm.status='active')) $$;
+revoke all on function public.has_branch_access(uuid,uuid) from public,anon;
+grant execute on function public.has_branch_access(uuid,uuid) to authenticated;
+do $$ declare t text; begin foreach t in array array['restaurant_tables','reservations','orders','stock_items','stock_movements','purchase_orders','expenses'] loop execute format('drop policy if exists %I on public.%I',t||'_tenant_select',t); execute format('create policy %I on public.%I for select to authenticated using(public.has_branch_access(store_id,branch_id))',t||'_branch_select',t); end loop; end $$;
+drop policy if exists order_items_tenant_select on public.order_items;
+create policy order_items_branch_select on public.order_items for select to authenticated using(exists(select 1 from public.orders o where o.id=order_id and o.store_id=order_items.store_id and public.has_branch_access(o.store_id,o.branch_id)));
+drop policy if exists purchase_order_items_tenant_select on public.purchase_order_items;
+create policy purchase_order_items_branch_select on public.purchase_order_items for select to authenticated using(exists(select 1 from public.purchase_orders po where po.id=purchase_order_id and po.store_id=purchase_order_items.store_id and public.has_branch_access(po.store_id,po.branch_id)));
