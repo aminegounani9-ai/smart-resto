@@ -25,7 +25,7 @@ export function PlatformAdmin() {
 
   useEffect(() => { void load(); }, []);
 
-  const update = (key: keyof StoreForm, value: string) => setForm(current => ({ ...current, [key]: value }));
+  const update = (key: keyof StoreForm, value: string) => setForm(current => ({ ...current, [key]: value } as StoreForm));
 
   const createStore = async (event: FormEvent) => {
     event.preventDefault();
